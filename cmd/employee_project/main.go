@@ -1,9 +1,14 @@
 package main
 
 import (
-	"fmt"
+	"context"
 	"log"
+	"log/slog"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/manishmdrdev/employee_project/internal/config"
 )
@@ -36,12 +41,44 @@ func main() {
 	// start the server. This call blocks until the server stops
 
 	// 注意：この行はサーバーが停止した後にしか実行されません。
-	fmt.Printf("Server started %s", cfg.HTTPServer.Addr)
+	slog.Info("Server started", slog.String("address:", cfg.Addr))
 
-	err := server.ListenAndServe()
-	if err != nil {
-		// サーバーの起動に失敗した場合はプログラムを終了する。(stop the program if the server fails to start)
-		log.Fatal("Failed to start server")
+	done := make(chan os.Signal, 1)
+
+	// syscall.SIGINT -> press the Ctrl+C in the terminal
+	// syscall.SIGTERM -> kill <pid>, Docker stop, Kubernets shutting down a pod
+	signal.Notify(done, os.Interrupt, syscall.SIGINT, syscall.SIGTERM)
+
+	// サーバーを別のgoroutineで起動する(start the server in a separate goroutine)
+	// ListenAndServeは停止するまで処理をブロックするため、goroutineにしないと下のシグナル持ちに進めない
+	// ListenAndServe blocks until the server stops, so without a goroutine we could never reach the signal-waiting code below
+	go func() {
+		err := server.ListenAndServe()
+		if err != nil {
+			// サーバーの起動に失敗した場合はプログラムを終了する。(stop the program if the server fails to start)
+			log.Fatal("Failed to start server")
+		}
+	}()
+
+	// シグナルシグナルが届くまでここで待機する(メインgoroutineをブロック)
+	// Block here until a shutdown signal is received
+	<-done
+
+	slog.Info("Shutting down the server")
+
+	// シャットダウンに最大5秒の猶予を与えるタイムアウト付きcontextを作成する。
+	// Create a context that gives shutdown at most 5 seconds to finish
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+
+	// 関数終了時にリソースを解放する(Release the context's resources when the function returns)
+	defer cancel()
+
+	// 新しい接続の受付を止め、処理中のリクエストが終わるのを待ってから停止する
+	// Stop accepting new connections and wait for in-flight requests to finish
+	if err := server.Shutdown(ctx); err != nil {
+		slog.Error("Failed to shutdown server", slog.String("error", err.Error()))
 	}
+
+	slog.Info("Server shutdown successfully")
 
 }
