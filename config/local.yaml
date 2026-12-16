@@ -1,0 +1,6 @@
+# for the env file
+env: "dev"
+# for the database file base database
+storage_path: "storage/storage.db"
+http_server:
+  address: "localhost:8082"
