@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/manishmdrdev/employee_project/internal/config"
+	"github.com/manishmdrdev/employee_project/internal/http/handlers/employee"
 )
 
 func main() {
@@ -24,11 +25,9 @@ func main() {
 	// create a new router(request multiplexer)
 	router := http.NewServeMux()
 
-	// "/"へのGETリクエストを処理し、ウェルカムメッセージを返す
-	// Handle GET requests to "/" and return a welcome message
-	router.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("Welcome to employee api"))
-	})
+	// GET /api/employees -> 従業員一覧を取得するハンドラーを登録する
+	// GET /api/employees -> register the handler that returns the list of employees
+	router.HandleFunc("POST /api/employees", employee.New())
 
 	// 設定ファイルのアドレスとルーターを使ってサーバーを作成する
 	// create the server withthe address from the config and the router as handler
