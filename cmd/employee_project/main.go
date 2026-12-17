@@ -12,6 +12,7 @@ import (
 
 	"github.com/manishmdrdev/employee_project/internal/config"
 	"github.com/manishmdrdev/employee_project/internal/http/handlers/employee"
+	"github.com/manishmdrdev/employee_project/internal/storage/sqlite"
 )
 
 func main() {
@@ -21,13 +22,20 @@ func main() {
 	// TODO:database setup
 	// TODO:setup router
 
+	storage, err := sqlite.New(cfg)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	slog.Info("storage initialized", slog.String("env", cfg.Env), slog.String("version", "1.0.0"))
+
 	// 新しいルーター(リクエストの振り分け役)を作成する
 	// create a new router(request multiplexer)
 	router := http.NewServeMux()
 
 	// GET /api/employees -> 従業員一覧を取得するハンドラーを登録する
 	// GET /api/employees -> register the handler that returns the list of employees
-	router.HandleFunc("POST /api/employees", employee.New())
+	router.HandleFunc("POST /api/employees", employee.New(storage))
 
 	// 設定ファイルのアドレスとルーターを使ってサーバーを作成する
 	// create the server withthe address from the config and the router as handler

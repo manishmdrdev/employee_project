@@ -3,18 +3,20 @@ package employee
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/manishmdrdev/employee_project/internal/storage"
 	"github.com/manishmdrdev/employee_project/internal/types"
 	"github.com/manishmdrdev/employee_project/internal/utils/response"
 )
 
 // 従業員を新規作成するHTTPハンドラーを返す関数
 // Returns an HTTP handler that create a new employee
-func New() http.HandlerFunc {
+func New(storage storage.Storage) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// 処理開始ログを出力する(Log the start of the process)
 		slog.Info("Creating a employees info")
@@ -40,6 +42,19 @@ func New() http.HandlerFunc {
 			return
 		}
 
-		response.WriteJson(w, http.StatusCreated, map[string]string{"success": "ok"})
+		lastId, err := storage.CreateEmployee(
+			employee.Name,
+			employee.Email,
+			employee.Age,
+		)
+
+		slog.Info("User created successfully", slog.String("userid", fmt.Sprint(lastId)))
+
+		if err != nil {
+			response.WriteJson(w, http.StatusInternalServerError, err)
+			return
+		}
+
+		response.WriteJson(w, http.StatusCreated, map[string]int64{"id": lastId})
 	}
 }
