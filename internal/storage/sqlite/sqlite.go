@@ -2,8 +2,10 @@ package sqlite
 
 import (
 	"database/sql"
+	"fmt"
 
 	"github.com/manishmdrdev/employee_project/internal/config"
+	"github.com/manishmdrdev/employee_project/internal/types"
 	_ "github.com/mattn/go-sqlite3"
 )
 
@@ -66,4 +68,31 @@ func (s *Sqlite) CreateEmployee(name string, email string, age int) (int64, erro
 	}
 
 	return LastId, nil
+}
+
+// IDで従業員を1人取得する/get one employee by id
+func (s *Sqlite) GetEmployeeById(id int64) (types.Employee, error) {
+	// クエリを準備(prepare the query)
+	stmt, err := s.Db.Prepare("SELECT id, name, email, age FROM employees WHERE id=? LIMIT 1")
+	if err != nil {
+		return types.Employee{}, err
+	}
+
+	// 終了時に閉じる(close when done)
+	defer stmt.Close()
+
+	var employee types.Employee
+
+	// クエリを実行して結果を読み取り(run the query and read the result)
+	err = stmt.QueryRow(id).Scan(&employee.Id, &employee.Name, &employee.Email, &employee.Age)
+
+	if err != nil {
+		// 該当データなし/no row found
+		if err == sql.ErrNoRows {
+			return types.Employee{}, fmt.Errorf("no employee found with id %s", fmt.Sprint(id))
+		}
+		// その他のエラー(other errors)
+		return types.Employee{}, fmt.Errorf("query error :%w", err)
+	}
+	return employee, nil
 }

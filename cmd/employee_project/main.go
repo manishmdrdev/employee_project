@@ -37,6 +37,8 @@ func main() {
 	// GET /api/employees -> register the handler that returns the list of employees
 	router.HandleFunc("POST /api/employees", employee.New(storage))
 
+	router.HandleFunc("GET /api/employees/{id}", employee.GetById(storage))
+
 	// 設定ファイルのアドレスとルーターを使ってサーバーを作成する
 	// create the server withthe address from the config and the router as handler
 	server := http.Server{
